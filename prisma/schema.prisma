@@ -1,0 +1,801 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String               @id @default(cuid())
+  email            String               @unique
+  passwordHash     String
+  firstName        String?
+  lastName         String?
+  role             UserRole             @default(STUDENT)
+  status           UserStatus           @default(ACTIVE)
+  emailVerified    Boolean              @default(false)
+  emailToken       String?
+  resetToken       String?
+  resetTokenExp    DateTime?
+  avatar           String?
+  phone            String?
+  bio              String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  auditLogs        AuditLog[]
+  certificates     Certificate[]
+  receivedMessages ContactMessage[]     @relation("RepliedBy")
+  sentMessages     ContactMessage[]     @relation("SentBy")
+  enrollments      Enrollment[]
+  progress         LessonProgress[]
+  mediaFiles       Media[]
+  newsArticles     News[]
+  payments         Payment[]
+  profile          ProfessorProfile?
+  approvedReviews  ProgramReview[]      @relation("ReviewApprover")
+  programReviews   ProgramReview[]      @relation("ReviewAuthor")
+  quizResults      QuizResult[]
+  refreshTokens    RefreshToken[]
+  roles            UserRoleAssignment[]
+
+  @@map("users")
+}
+
+model UserRoleAssignment {
+  id         String   @id @default(cuid())
+  userId     String
+  role       UserRole
+  assignedBy String
+  assignedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@map("user_roles")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "refresh_tokens_userId_fkey")
+  @@map("refresh_tokens")
+}
+
+model ProfessorProfile {
+  id             String        @id @default(cuid())
+  userId         String        @unique
+  title          String?
+  academicTitle  String?
+  specialization String?
+  yearsOfExperience Int?
+  bibliography   String?       @db.Text
+  institution    String?
+  department     String?
+  cvFile         String?
+  shortBio       String?       @db.Text
+  longBio        String?       @db.Text
+  profileImage   String?
+  website        String?
+  linkedin       String?
+  researchGate   String?
+  googleScholar  String?
+  orcid          String?
+  phone          String?
+  address        String?
+  city           String?
+  country        String?
+  postalCode     String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  programs       Program[]
+  publications   Publication[]
+
+  @@map("professor_profiles")
+}
+
+model Page {
+  id        String        @id @default(cuid())
+  title     String
+  slug      String        @unique
+  content   String?       @db.Text
+  status    PageStatus    @default(DRAFT)
+  order     Int           @default(0)
+  isVisible Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  sections  PageSection[]
+
+  @@map("pages")
+}
+
+model PageSection {
+  id        String   @id @default(cuid())
+  pageId    String
+  title     String
+  content   String?  @db.Text
+  type      String
+  order     Int      @default(0)
+  isVisible Boolean  @default(true)
+  image     String?
+  link      String?
+  linkText  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  page      Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId], map: "page_sections_pageId_fkey")
+  @@map("page_sections")
+}
+
+model Publication {
+  id            String                @id @default(cuid())
+  professorId   String
+  title         String
+  slug          String                @unique
+  type          PublicationType
+  status        PublicationStatus     @default(DRAFT)
+  abstract      String?               @db.Text
+  content       String?               @db.Text
+  publishedDate DateTime?
+  publisher     String?
+  journal       String?
+  doi           String?
+  isbn          String?
+  issn          String?
+  keywords      String?
+  language      String                @default("ar")
+  featuredImage String?
+  viewCount     Int                   @default(0)
+  downloadCount Int                   @default(0)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  authors       PublicationAuthor[]
+  categories    PublicationCategory[]
+  files         PublicationFile[]
+  professor     ProfessorProfile      @relation(fields: [professorId], references: [id], onDelete: Cascade)
+
+  @@index([professorId], map: "publications_professorId_fkey")
+  @@map("publications")
+}
+
+model PublicationFile {
+  id            String      @id @default(cuid())
+  publicationId String
+  filePath      String
+  fileName      String
+  fileType      String
+  fileSize      Int
+  displayName   String?
+  order         Int         @default(0)
+  createdAt     DateTime    @default(now())
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@index([publicationId], map: "publication_files_publicationId_fkey")
+  @@map("publication_files")
+}
+
+model PublicationCategory {
+  id            String      @id @default(cuid())
+  publicationId String
+  categoryId    String
+  category      Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@unique([publicationId, categoryId])
+  @@index([categoryId], map: "publication_categories_categoryId_fkey")
+  @@map("publication_categories")
+}
+
+model PublicationAuthor {
+  id            String      @id @default(cuid())
+  publicationId String
+  name          String
+  affiliation   String?
+  order         Int         @default(0)
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@index([publicationId], map: "publication_authors_publicationId_fkey")
+  @@map("publication_authors")
+}
+
+model Category {
+  id           String                @id @default(cuid())
+  name         String
+  slug         String                @unique
+  description  String?               @db.Text
+  type         String
+  parentId     String?
+  order        Int                   @default(0)
+  isActive     Boolean               @default(true)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  parent       Category?             @relation("CategoryToCategory", fields: [parentId], references: [id])
+  children     Category[]            @relation("CategoryToCategory")
+  newsArticles News[]
+  programs     ProgramCategory[]
+  publications PublicationCategory[]
+  links        ScientificLink[]
+
+  @@index([parentId], map: "categories_parentId_fkey")
+  @@map("categories")
+}
+
+model ScientificLink {
+  id          String    @id @default(cuid())
+  categoryId  String?
+  title       String
+  description String?   @db.Text
+  url         String
+  image       String?
+  icon        String?
+  order       Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  category    Category? @relation(fields: [categoryId], references: [id])
+
+  @@index([categoryId], map: "scientific_links_categoryId_fkey")
+  @@map("scientific_links")
+}
+
+model Program {
+  id               String            @id @default(cuid())
+  professorId      String
+  title            String
+  slug             String            @unique
+  subtitle         String?
+  description      String?           @db.Text
+  shortDescription String?           @db.Text
+  status           ProgramStatus     @default(DRAFT)
+  type             ProgramType       @default(FREE)
+  price            Float?
+  currency         String            @default("MAD")
+  duration         String?
+  durationHours    Int?
+  level            String?
+  language         String            @default("ar")
+  featuredImage    String?
+  bannerImage      String?
+  videoPreview     String?
+  requirements     String?           @db.Text
+  outcomes         String?           @db.Text
+  maxStudents      Int?
+  startDate        DateTime?
+  endDate          DateTime?
+  enrollmentEnd    DateTime?
+  order            Int               @default(0)
+  isFeatured       Boolean           @default(false)
+  viewCount        Int               @default(0)
+  enrollmentCount  Int               @default(0)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  certificates     Certificate[]
+  enrollments      Enrollment[]
+  modules          Module[]
+  payments         Payment[]
+  categories       ProgramCategory[]
+  reviews          ProgramReview[]
+  professor        ProfessorProfile  @relation(fields: [professorId], references: [id], onDelete: Cascade)
+
+  @@index([professorId], map: "programs_professorId_fkey")
+  @@map("programs")
+}
+
+model ProgramCategory {
+  id         String   @id @default(cuid())
+  programId  String
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  program    Program  @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@unique([programId, categoryId])
+  @@index([categoryId], map: "program_categories_categoryId_fkey")
+  @@map("program_categories")
+}
+
+model Module {
+  id          String   @id @default(cuid())
+  programId   String
+  title       String
+  description String?  @db.Text
+  order       Int      @default(0)
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lessons     Lesson[]
+  program     Program  @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@index([programId], map: "modules_programId_fkey")
+  @@map("modules")
+}
+
+model Lesson {
+  id                 String           @id @default(cuid())
+  moduleId           String
+  title              String
+  slug               String
+  description        String?          @db.Text
+  content            String?          @db.Text
+  type               LessonType       @default(LESSON)
+  status             LessonStatus     @default(DRAFT)
+  order              Int              @default(0)
+  duration           Int?
+  videoUrl           String?
+  videoType          String?
+  isFree             Boolean          @default(false)
+  requiresCompletion Boolean          @default(false)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  materials          LessonMaterial[]
+  progress           LessonProgress[]
+  module             Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  quiz               Quiz?
+
+  @@unique([moduleId, slug])
+  @@map("lessons")
+}
+
+model LessonMaterial {
+  id          String   @id @default(cuid())
+  lessonId    String
+  filePath    String
+  fileName    String
+  fileType    String
+  fileSize    Int
+  displayName String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId], map: "lesson_materials_lessonId_fkey")
+  @@map("lesson_materials")
+}
+
+model Quiz {
+  id           String         @id @default(cuid())
+  lessonId     String         @unique
+  title        String
+  description  String?        @db.Text
+  passingScore Float          @default(70)
+  timeLimit    Int?
+  attempts     Int            @default(1)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  questions    QuizQuestion[]
+  results      QuizResult[]
+  lesson       Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id        String       @id @default(cuid())
+  quizId    String
+  question  String       @db.Text
+  type      QuestionType
+  points    Float        @default(1)
+  order     Int          @default(0)
+  createdAt DateTime     @default(now())
+  answers   QuizAnswer[]
+  options   QuizOption[]
+  quiz      Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId], map: "quiz_questions_quizId_fkey")
+  @@map("quiz_questions")
+}
+
+model QuizOption {
+  id         String       @id @default(cuid())
+  questionId String
+  option     String       @db.Text
+  isCorrect  Boolean      @default(false)
+  order      Int          @default(0)
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId], map: "quiz_options_questionId_fkey")
+  @@map("quiz_options")
+}
+
+model QuizAnswer {
+  id         String       @id @default(cuid())
+  questionId String
+  resultId   String
+  answer     String?      @db.Text
+  isCorrect  Boolean?
+  points     Float?
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  result     QuizResult   @relation(fields: [resultId], references: [id], onDelete: Cascade)
+
+  @@index([questionId], map: "quiz_answers_questionId_fkey")
+  @@index([resultId], map: "quiz_answers_resultId_fkey")
+  @@map("quiz_answers")
+}
+
+model QuizResult {
+  id          String       @id @default(cuid())
+  quizId      String
+  userId      String
+  score       Float
+  totalPoints Float
+  passed      Boolean
+  timeSpent   Int?
+  completedAt DateTime     @default(now())
+  answers     QuizAnswer[]
+  quiz        Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([quizId], map: "quiz_results_quizId_fkey")
+  @@index([userId], map: "quiz_results_userId_fkey")
+  @@map("quiz_results")
+}
+
+model Enrollment {
+  id          String           @id @default(cuid())
+  programId   String
+  userId      String
+  status      EnrollmentStatus @default(PENDING)
+  enrolledAt  DateTime         @default(now())
+  completedAt DateTime?
+  notes       String?
+  certificate Certificate?
+  program     Program          @relation(fields: [programId], references: [id], onDelete: Cascade)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  progress    LessonProgress[]
+  payments    Payment[]
+
+  @@unique([programId, userId])
+  @@index([userId], map: "enrollments_userId_fkey")
+  @@map("enrollments")
+}
+
+model LessonProgress {
+  id           String     @id @default(cuid())
+  enrollmentId String
+  lessonId     String
+  userId       String
+  isCompleted  Boolean    @default(false)
+  completedAt  DateTime?
+  progress     Float      @default(0)
+  timeSpent    Int        @default(0)
+  notes        String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lesson       Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, lessonId])
+  @@index([lessonId], map: "lesson_progress_lessonId_fkey")
+  @@index([userId], map: "lesson_progress_userId_fkey")
+  @@map("lesson_progress")
+}
+
+model Payment {
+  id              String         @id @default(cuid())
+  enrollmentId    String?
+  userId          String
+  programId       String?
+  amount          Float
+  currency        String         @default("MAD")
+  status          PaymentStatus  @default(PENDING)
+  method          PaymentMethod
+  transactionId   String?
+  reference       String?
+  gateway         String?
+  gatewayResponse String?        @db.Text
+  notes           String?
+  paidAt          DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  events          PaymentEvent[]
+  enrollment      Enrollment?    @relation(fields: [enrollmentId], references: [id])
+  program         Program?       @relation(fields: [programId], references: [id])
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([enrollmentId], map: "payments_enrollmentId_fkey")
+  @@index([programId], map: "payments_programId_fkey")
+  @@index([userId], map: "payments_userId_fkey")
+  @@map("payments")
+}
+
+model PaymentEvent {
+  id        String   @id @default(cuid())
+  paymentId String
+  type      String
+  data      String?  @db.Text
+  createdAt DateTime @default(now())
+  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId], map: "payment_events_paymentId_fkey")
+  @@map("payment_events")
+}
+
+model Certificate {
+  id           String     @id @default(cuid())
+  enrollmentId String     @unique
+  userId       String
+  programId    String
+  code         String     @unique
+  template     String?
+  issuedAt     DateTime   @default(now())
+  expiresAt    DateTime?
+  isVerified   Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  program      Program    @relation(fields: [programId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([programId], map: "certificates_programId_fkey")
+  @@index([userId], map: "certificates_userId_fkey")
+  @@map("certificates")
+}
+
+model News {
+  id            String     @id @default(cuid())
+  title         String
+  slug          String     @unique
+  content       String?    @db.Text
+  excerpt       String?
+  status        NewsStatus @default(DRAFT)
+  featuredImage String?
+  categoryId    String?
+  publishedAt   DateTime?
+  authorId      String?
+  viewCount     Int        @default(0)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  author        User?      @relation(fields: [authorId], references: [id])
+  category      Category?  @relation(fields: [categoryId], references: [id])
+
+  @@index([authorId], map: "news_authorId_fkey")
+  @@index([categoryId], map: "news_categoryId_fkey")
+  @@map("news")
+}
+
+model ContactMessage {
+  id            String        @id @default(cuid())
+  name          String
+  email         String
+  subject       String
+  message       String        @db.Text
+  status        MessageStatus @default(NEW)
+  repliedBy     String?
+  repliedAt     DateTime?
+  reply         String?       @db.Text
+  ipAddress     String?
+  userAgent     String?
+  sentById      String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  repliedByUser User?         @relation("RepliedBy", fields: [repliedBy], references: [id])
+  sentBy        User?         @relation("SentBy", fields: [sentById], references: [id])
+
+  @@index([repliedBy], map: "contact_messages_repliedBy_fkey")
+  @@index([sentById], map: "contact_messages_sentById_fkey")
+  @@map("contact_messages")
+}
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  subject   String
+  content   String   @db.Text
+  variables String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("email_templates")
+}
+
+model SiteSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String   @db.Text
+  type        String
+  description String?
+  group       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("site_settings")
+}
+
+model Media {
+  id          String    @id @default(cuid())
+  fileName    String
+  filePath    String
+  fileSize    Int
+  fileType    String
+  mediaType   MediaType
+  mimeType    String
+  dimensions  String?
+  duration    Int?
+  altText     String?
+  description String?
+  uploadedBy  String
+  isPublic    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  uploader    User      @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+
+  @@index([uploadedBy], map: "media_uploadedBy_fkey")
+  @@map("media")
+}
+
+model AuditLog {
+  id         String      @id @default(cuid())
+  userId     String?
+  action     AuditAction
+  entityType String
+  entityId   String?
+  oldValues  String?     @db.Text
+  newValues  String?     @db.Text
+  ipAddress  String?
+  userAgent  String?
+  metadata   String?     @db.Text
+  createdAt  DateTime    @default(now())
+  user       User?       @relation(fields: [userId], references: [id])
+
+  @@index([userId], map: "audit_logs_userId_fkey")
+  @@map("audit_logs")
+}
+
+model ProgramReview {
+  id         String    @id @default(cuid())
+  programId  String
+  userId     String
+  rating     Int
+  review     String?   @db.Text
+  isApproved Boolean   @default(false)
+  approvedBy String?
+  approvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  approver   User?     @relation("ReviewApprover", fields: [approvedBy], references: [id])
+  program    Program   @relation(fields: [programId], references: [id], onDelete: Cascade)
+  user       User      @relation("ReviewAuthor", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([programId, userId])
+  @@index([approvedBy], map: "program_reviews_approvedBy_fkey")
+  @@index([userId], map: "program_reviews_userId_fkey")
+  @@map("program_reviews")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  EDITOR
+  INSTRUCTOR
+  STUDENT
+  SUPPORT
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  BANNED
+}
+
+enum PageStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PublicationType {
+  ARTICLE
+  BOOK
+  RESEARCH_PAPER
+  THESIS
+  CONFERENCE_PAPER
+  REPORT
+  OTHER
+}
+
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ProgramStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+  ENROLLMENT_OPEN
+  ENROLLMENT_CLOSED
+}
+
+enum ProgramType {
+  FREE
+  PAID
+  SUBSCRIPTION
+}
+
+enum LessonType {
+  LESSON
+  QUIZ
+  ASSIGNMENT
+  LIVE_SESSION
+  RESOURCE
+}
+
+enum LessonStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SHORT_ANSWER
+  LONG_ANSWER
+  MATCHING
+}
+
+enum EnrollmentStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  PAYPAL
+  BANK_TRANSFER
+  MOBILE_MONEY
+  CASH
+  OTHER
+}
+
+enum NewsStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum MessageStatus {
+  NEW
+  READ
+  REPLIED
+  PROCESSING
+  RESOLVED
+  ARCHIVED
+}
+
+enum MediaType {
+  IMAGE
+  DOCUMENT
+  VIDEO
+  AUDIO
+  OTHER
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  EXPORT
+  IMPORT
+}

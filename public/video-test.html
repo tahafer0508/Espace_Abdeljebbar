@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostic lecteur vidéo</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f8f7f4; color: #1f2937; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 1.3rem; }
+  section { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; margin: 16px 0; }
+  h2 { font-size: 1rem; margin: 0 0 12px; }
+  video { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 8px; }
+  iframe { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 8px; }
+  .ok { color: #059669; font-weight: 600; }
+  .ko { color: #dc2626; font-weight: 600; }
+  p.note { font-size: .85rem; color: #6b7280; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎬 Diagnostic lecteur vidéo</h1>
+  <p class="note">Dis-moi quel test passe / échoue. Ça sépare le problème (fichier, navigateur, ou page du cours).</p>
+
+  <section>
+    <h2>Test 1 — Vidéo locale (nom ASCII, H.264)</h2>
+    <video id="v1" controls preload="metadata"></video>
+    <p class="note">Si tu n'entends rien ni ne vois d'image mais que le lecteur s'affiche : le fichier est lu partiellement. Si le carré est noir avec le bouton play grisé : le fichier n'est pas servi.</p>
+  </section>
+
+  <section>
+    <h2>Test 2 — Vidéo locale (nom arabe avec espaces)</h2>
+    <video id="v2" controls preload="metadata"></video>
+    <p class="note">Teste le cas du fichier posé à la main (nom arabe + espaces + tiret).</p>
+  </section>
+
+  <section>
+    <h2>Test 3 — YouTube (iframe, comme dans l'appli)</h2>
+    <iframe
+      src="https://www.youtube.com/embed/zk6Urn2iZq8"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowfullscreen
+      title="Vidéo YouTube"
+    ></iframe>
+    <p class="note">Si « Video unavailable » ou erreur 403 alors que la vidéo marche en ouvrant le lien direct : extension anti-pub / blocage de domaine.</p>
+  </section>
+
+  <section>
+    <h2>Test 4 — Lien direct du fichier local</h2>
+    <p><a id="a1" target="_blank" rel="noopener">Cliquer ici pour ouvrir le fichier MP4 direct</a></p>
+  </section>
+</main>
+
+<script>
+  // Charge les vidéos par encodeURIComponent (le navigateur fait pareil, mais on force le comportement)
+  var localAscii = '/videos/1795774103074-r180t2.mp4';
+  var localArabic = '/videos/' + encodeURIComponent('المبني للمجهول وصياغته من الماضي والمضارع _ الصف السابع.mp4');
+  var v1 = document.getElementById('v1');
+  var v2 = document.getElementById('v2');
+  v1.src = localAscii;
+  v2.src = localArabic;
+  document.getElementById('a1').href = localAscii;
+
+  // Indicateur visuel : si le fichier ne charge pas, on le signale
+  function mark(video, label) {
+    var h = document.createElement('h2');
+    video.addEventListener('loadedmetadata', function () {
+      h.textContent = label + ' : ✅ fichier lu — ' +
+        (video.videoWidth + '×' + video.videoHeight + ', ' +
+        (video.duration ? video.duration.toFixed(1) + ' s' : 'durée inconnue'));
+      h.style.color = 'green';
+      video.parentNode.insertBefore(h, video);
+    });
+    video.addEventListener('error', function () {
+      h.textContent = label + ' : ❌ ERREUR de chargement (code ' + video.error + ')';
+      h.style.color = 'red';
+      video.parentNode.insertBefore(h, video);
+    });
+  }
+  mark(v1, 'Test 1');
+  mark(v2, 'Test 2');
+</script>
+</body>
+</html>
